@@ -23,7 +23,7 @@ def evaluate_supervision(markets, session, histories=None):
     by_sector = defaultdict(list)
     for symbol, market in markets.items():
         stock = market.stock
-        if not stock.active or stock.basket:
+        if not stock.active or stock.is_etf:
             continue
         recent = histories[symbol] if histories is not None else market.history[-LOOKBACK:]
         if len(recent) != LOOKBACK or any(row["狀態"] != "收盤" for row in recent):

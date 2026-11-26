@@ -1,5 +1,6 @@
 """AFS simulated trading desk: python -m streamlit run app.py."""
 from datetime import date
+from dataclasses import replace
 from html import escape
 from pathlib import Path
 import csv
@@ -22,14 +23,15 @@ from credit_panel import render_credit_panel
 from market_supervision import NORMAL, supervision
 from supervision_panel import render_supervision_panel
 from window_desk import background_controls, image_controls, render_image_window, render_window_controls, render_workspace_background, window_desk
+from universe import UNIVERSE, FILTERS, matches, price_note
 st.set_page_config(page_title='AFS | 模擬交易所', page_icon=':material/candlestick_chart:', layout='wide', initial_sidebar_state='collapsed')
-OFFLINE_DAY = date.fromisoformat(MARKET_CLOSE['date'])
+OFFLINE_DAY = date.fromisoformat(UNIVERSE['baseline_date'])
 
 def new_world(volatility=1.5, model_config=None, institution_config=None, *, fixed_close=False, instruments=None):
     if instruments is None:
         instruments = EXPANDED_INSTRUMENTS
-    world = Exchange(volatility=volatility, start_date=next_weekday(OFFLINE_DAY), index_base=MARKET_CLOSE['taiex_close'], initial_prices=EXPANDED_CLOSE, baseline_date=OFFLINE_DAY, model_config=model_config or ModelConfig.preset('hybrid'), institution_config=institution_config or InstitutionConfig(enabled=True), instruments=instruments, spot_settlement_days=T2)
-    world.close_reference = f'內建離線收盤快照 · {OFFLINE_DAY.isoformat()}'
+    world = Exchange(n=8, volatility=volatility, start_date=next_weekday(OFFLINE_DAY), index_base=UNIVERSE['index_close'], initial_prices=EXPANDED_CLOSE, baseline_date=OFFLINE_DAY, model_config=model_config or ModelConfig.preset('hybrid'), institution_config=institution_config or InstitutionConfig(enabled=True), instruments=instruments, spot_settlement_days=T2)
+    world.close_reference = '內建離線快照 · ' + '｜'.join(f'{market} {day}' for market, day in UNIVERSE['quote_dates'].items())
     world.enable_realistic_execution()
     return world
 
@@ -59,6 +61,7 @@ def reset_world(*, account=None):
     st.session_state.playing = False
     st.session_state.exports = None
     st.session_state.chart_views = {}
+    st.session_state.fast_forward_target = None
     st.session_state.pop('index_weights_editor', None)
     st.session_state.pop('exchange_before_history', None)
     st.session_state.research_comparison = None
@@ -198,8 +201,9 @@ with desk_area.container(key='afs_workspace_toolbar', horizontal=True, vertical_
 with st.sidebar:
     st.header('進階控制')
     mobile = st.toggle('手機版面', key='mobile', bind='query-params', help='一次顯示選中的視窗。窄螢幕也會自動使用此版面。')
-    universe_filter = category_control.selectbox('股票分類', ['全部', 'ETF', ACTIVE_ETF_TAG, '一般ETF', '官方可當沖', '塑化／化學', '新增產業股', '新增：台股與 ETF', '高波動題材', EXTREME_VOLATILITY_TAG, '冷門低量', '新增：國巨／華通／全景軟體', '舊模擬部位'], key='universe_filter')
-    options = [code for code, m in exchange.markets.items() if universe_filter == '全部' and m.stock.active or (universe_filter == 'ETF' and bool(m.stock.basket)) or (universe_filter == ACTIVE_ETF_TAG and m.stock.tag == ACTIVE_ETF_TAG) or (universe_filter == '一般ETF' and bool(m.stock.basket) and (m.stock.tag != ACTIVE_ETF_TAG)) or (universe_filter == '官方可當沖' and m.stock.active and m.stock.day_trade_verified) or (universe_filter == '塑化／化學' and m.stock.sector in ('塑化', '化學')) or (universe_filter == '新增產業股' and code in INDUSTRY_EXPANSION) or (universe_filter == '新增：台股與 ETF' and code in EXPANSION_SYMBOLS) or (universe_filter == '高波動題材' and m.stock.active and (m.stock.tag == '高波動題材')) or (universe_filter == EXTREME_VOLATILITY_TAG and m.stock.active and (m.stock.tag == EXTREME_VOLATILITY_TAG)) or (universe_filter == '冷門低量' and m.stock.active and m.thinly_traded) or (universe_filter == '新增：國巨／華通／全景軟體' and m.stock.code in ('2327', '2313', '8272')) or (universe_filter == '舊模擬部位' and (not m.stock.active))]
+    universe_filter = category_control.selectbox('股票分類', FILTERS, key='universe_filter')
+    options = [code for code, m in exchange.markets.items() if matches(m.stock, universe_filter)]
+    category_control.caption(f'此分類 {len(options):,} 檔｜可輸入代號或名稱搜尋')
     if not options:
         category_control.caption('此分類目前沒有標的，先顯示全部股票。')
         options = active_codes
@@ -221,9 +225,12 @@ with st.sidebar:
     st.button('回到最新 K 線', key='follow_latest_candles', on_click=follow_latest_candles, width='stretch')
     st.caption(f'每 {QUOTE_MINUTES} 分鐘一筆，09:05–13:30 共 {TICKS_PER_DAY} 筆。週末休市。')
     if st.button('推進至下一次收盤', key='step1', width='stretch', disabled=playing):
-        exchange.advance(1)
+        st.session_state.fast_forward_target = (exchange.tick + 1) * TICKS_PER_DAY
     if st.button('推進 10 個交易日', key='step10', width='stretch', disabled=playing):
-        exchange.advance(10)
+        st.session_state.fast_forward_target = (exchange.tick + 10) * TICKS_PER_DAY
+    if st.session_state.get('fast_forward_target'):
+        if st.button('停止推進', key='stop_forward', width='stretch'):
+            st.session_state.fast_forward_target = None
     with st.popover('重置市場與帳戶', icon=':material/restart_alt:', width='stretch'):
         st.warning('重置會清除目前模擬場次的交易、持股與行情。')
         st.button('確認重置', key='reset', on_click=reset_world)
@@ -270,12 +277,17 @@ with st.sidebar:
             except ValueError as error:
                 st.error(str(error))
     with st.expander('股票清單與資料來源'):
-        stock_count = sum((market.stock.active and (not market.stock.basket) for market in exchange.markets.values()))
-        etf_count = sum((market.stock.active and bool(market.stock.basket) for market in exchange.markets.values()))
+        stock_count = sum((market.stock.active and (not market.stock.is_etf) for market in exchange.markets.values()))
+        etf_count = sum((market.stock.active and market.stock.is_etf for market in exchange.markets.values()))
         st.caption(f'本場上市及上櫃股票 {stock_count} 檔，ETF {etf_count} 檔。')
-        st.caption(f"權重參考日：{CATALOG['weight_asof']}｜當沖名單參考日：{CATALOG['day_trade_asof']}。資料是離線快照，不會自動更新資格。")
+        st.caption(UNIVERSE['scope'])
+        st.caption('｜'.join(f'{name}快照：{day}' for name, day in UNIVERSE['quote_dates'].items()))
+        st.caption(f"權重參考日：{CATALOG['weight_asof']}｜上市當沖名單：{CATALOG['day_trade_asof']}。本次未核對上櫃當沖資格。")
         st.markdown(f"[期交所市值權重表]({CATALOG['weight_source']}) · [證交所當沖名單](https://www.twse.com.tw/zh/trading/day-trading.html) · [櫃買當沖名單](https://www.tpex.org.tw/zh-tw/mainboard/trading/day-trading/securities.html)")
-        st.caption('起始價採官方收盤快照，波動分類是模擬設定。')
+        st.caption(UNIVERSE['pricing'])
+        for source_name, source_url in UNIVERSE['sources'].items():
+            st.markdown(f'[{source_name}官方資料]({source_url})')
+        st.caption('全市場每檔使用 8 名離線數值代理人，以減少等待；行情、交易與 ETF 價格都是模擬。')
     with st.expander('隨機利多／利空新聞'):
         random_news = st.toggle('啟用隨機新聞', value=True, key='random_news')
         news_daily = st.slider('平均每日新聞數（全市場合計）', 0, 6, 2, key='news_daily')
@@ -409,10 +421,17 @@ def render_player_ledger(player, stock_labels):
     if player.trades:
         st.dataframe(pd.DataFrame(player.trades).iloc[::-1], hide_index=True, alt='個人逐筆成交與已實現損益')
 
-@st.fragment(run_every=interval if playing else None)
+@st.fragment(run_every=interval if playing else 0.5 if st.session_state.get('fast_forward_target') else None)
 def trading_desk(picture):
     world = st.session_state.exchange
-    world.auto_quote(time.monotonic(), interval, playing)
+    forward_target = st.session_state.get('fast_forward_target')
+    if forward_target:
+        world.quote()
+        if next(iter(world.markets.values())).quote_tick >= forward_target:
+            st.session_state.fast_forward_target = None
+            st.rerun()
+    else:
+        world.auto_quote(time.monotonic(), interval, playing)
     quote_bar = st.container(key='afs_workspace_quote', horizontal=True, vertical_alignment='center', horizontal_alignment='right', gap='small')
     time_status = quote_bar.container(width='content', gap=None)
     imported_days = getattr(world, 'imported_days', ())
@@ -425,6 +444,8 @@ def trading_desk(picture):
         progress = f'已完成 {world.tick} 個交易日'
     time_status.write(f'**{world.timestamp}** · {status} · {progress}')
     time_status.caption('自動報價中' if playing else f'手動報價 · 下一筆 {world.next_timestamp}')
+    if forward_target:
+        time_status.caption(f'逐筆推進中 · 目標第 {forward_target // TICKS_PER_DAY} 個交易日收盤，可在進階控制停止')
     if not imported_days:
         time_status.caption(getattr(world, 'close_reference', f'固定收盤基準 · {OFFLINE_DAY.isoformat()}'))
     windows = window_desk()
@@ -515,6 +536,14 @@ def trading_desk(picture):
         market_details.write(news['消息'])
     with chart_area:
         st.html(f"""\n            <div class="afs-chart-heading">\n                <div class="afs-chart-stock">\n                    <h3>{escape(stock_labels[symbol])} · K 線</h3>\n                    <div class="afs-chart-quote">\n                        <span>{('模擬股價' if quote else '參考收盤價')}</span>\n                        <strong>{market.price:,.2f} 元</strong>\n                    </div>\n                </div>\n                <div class="afs-chart-index" aria-label="模擬加權指數">\n                    <span>加權指數</span><strong>{index.value:,.2f}</strong>\n                    <strong style="color:{index_color}">{index_return:+.2f}%</strong>\n                </div>\n            </div>\n        """)
+        st.caption(price_note(market.stock))
+        if market.stock.is_etf:
+            st.caption('ETF 採離線價格模型；未匯入實際成分股、即時淨值、配息與到期殖利率。費稅與漲跌幅限制使用簡化模擬規則。')
+        if not market.stock.tradable:
+            if market.stock.currency != 'TWD':
+                st.warning(f'此標的以 {market.stock.currency} 計價，本版未提供外匯換算，僅列名、不開放下單。')
+            else:
+                st.warning('此標的僅列名；畫面數值是模擬占位基準，並非官方收盤，暫不開放下單。')
         if market.stock.basket:
             holdings = world.etf_holdings_value(market.stock, market.quote_tick - 1)
             nav = sum((value for _, value in holdings))
@@ -551,7 +580,7 @@ def trading_desk(picture):
         quantity = ticket_amount.number_input('委託股數（股）', min_value=1, max_value=1000000, value=10, step=1, key='order_quantity')
         lower, upper = market.next_limits
         cents = round(market.price * 100)
-        step = tick_cents(cents, bool(market.stock.basket))
+        step = tick_cents(cents, market.stock.is_etf)
         default_price = round(cents / step) * step / 100
         buy_key, sell_key = (f'buy_price_{symbol}', f'sell_price_{symbol}')
         if order_type == '限價':
@@ -580,11 +609,11 @@ def trading_desk(picture):
             buy_gross, sell_gross = ((buy_price or 0) * buy_qty, (sell_price or 0) * sell_qty)
         buy_cost = fee(buy_gross)
         sell_fee = fee(sell_gross)
-        sell_tax = sales_tax(sell_gross / sell_qty, sell_qty, bool(market.stock.basket)) if sell_qty else 0
+        sell_tax = sales_tax(sell_gross / sell_qty, sell_qty, market.stock.is_etf) if sell_qty else 0
         buy_col.caption(f'估 {buy_qty:,} 股支出 {buy_gross + buy_cost:,.2f} 元（手續費 {buy_cost:,.2f}）')
         sell_col.caption(f'估 {sell_qty:,} 股淨收 {sell_gross - sell_fee - sell_tax:,.2f} 元（費 {sell_fee:,.2f}／稅 {sell_tax:,.2f}）')
-        buy = buy_col.button('買入', key='buy', type='primary', width='stretch', disabled=order_type == '限價' and buy_price is None)
-        sell = sell_col.button('賣出', key='sell', width='stretch', disabled=order_type == '限價' and sell_price is None)
+        buy = buy_col.button('買入', key='buy', type='primary', width='stretch', disabled=not market.stock.tradable or order_type == '限價' and buy_price is None)
+        sell = sell_col.button('賣出', key='sell', width='stretch', disabled=not market.stock.tradable or order_type == '限價' and sell_price is None)
         if buy or sell:
             try:
                 order = world.place_order(symbol, '買入' if buy else '賣出', int(quantity), order_type, (float(buy_price) if buy else float(sell_price)) if order_type == '限價' else None)
@@ -747,12 +776,13 @@ def trading_desk(picture):
         with st.expander('A/B 新聞實驗'):
             st.caption('相同種子與外部衝擊，從獨立起點運作 30 個交易日；對照市場關閉隨機新聞，只比較控制台指定的消息。')
             if st.button('執行 A/B 實驗', key='run_ab'):
-                a_world = Exchange(seed=73, volatility=world.volatility, model_config=world.model_config)
-                b_world = Exchange(seed=73, volatility=world.volatility, model_config=world.model_config)
-                a_world.announce(headline or '模擬新聞', tone, power, reach, truth, anchor, target)
+                sample = (replace(market.stock, taiwan_weight_pct=100),)
+                a_world = Exchange(n=8, seed=73, instruments=sample, volatility=world.volatility, model_config=world.model_config)
+                b_world = Exchange(n=8, seed=73, instruments=sample, volatility=world.volatility, model_config=world.model_config)
+                a_world.announce(headline or '模擬新聞', tone, power, reach, truth, anchor, symbol)
                 a_world.advance(30)
                 b_world.advance(30)
-                st.session_state.comparison = {'description': f"{stock_labels[symbol]}｜新聞範圍：{stock_labels.get(target, '全市場')}｜波動 {world.volatility:.1f} 倍", 'prices': pd.DataFrame({'交易日': [row['交易日'] for row in a_world.markets[symbol].history], 'A：有新聞': [row['股價'] for row in a_world.markets[symbol].history], 'B：無新聞': [row['股價'] for row in b_world.markets[symbol].history]}).set_index('交易日')}
+                st.session_state.comparison = {'description': f"{stock_labels[symbol]}｜單一標的新聞實驗｜波動 {world.volatility:.1f} 倍", 'prices': pd.DataFrame({'交易日': [row['交易日'] for row in a_world.markets[symbol].history], 'A：有新聞': [row['股價'] for row in a_world.markets[symbol].history], 'B：無新聞': [row['股價'] for row in b_world.markets[symbol].history]}).set_index('交易日')}
             if st.session_state.comparison is not None:
                 st.caption(st.session_state.comparison['description'])
                 st.line_chart(st.session_state.comparison['prices'], alt='三十個交易日的新聞對照實驗')
@@ -762,7 +792,7 @@ def trading_desk(picture):
             seed_count = st.number_input('對照亂數種子數', 2, 20, 4, 1, key='experiment_seeds')
             if market.stock.basket:
                 st.caption('單股模型對照請選擇個股。ETF 的籃子追蹤可用上方 A/B 實驗觀察。')
-            if st.button('執行模型對照', key='run_models', disabled=bool(market.stock.basket)):
+            if st.button('執行模型對照', key='run_models', disabled=market.stock.is_etf):
                 active = world.model_config
                 config = ModelConfig.preset('hybrid', social_strength=active.social_strength, loss_aversion=active.loss_aversion, exogenous_scale=active.exogenous_scale, evolve_every=active.evolve_every, error_alpha=active.error_alpha, prospect_fraction=active.prospect_fraction)
                 signature = hashlib.sha256(b''.join(((Path(__file__).resolve().parent / name).read_bytes() for name in ('market.py', 'research_models.py', 'model_experiments.py', 'market_news.py', 'institutions.py')))).hexdigest()

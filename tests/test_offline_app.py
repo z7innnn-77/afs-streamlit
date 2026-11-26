@@ -27,8 +27,10 @@ class OfflineAppTests(unittest.TestCase):
         import window_desk
 
         world = self.app.session_state["exchange"]
-        self.assertEqual(len(world.markets), 148)
-        self.assertIn("2026-11-02", world.close_reference)
+        from universe import UNIVERSE
+        self.assertEqual(len(world.markets), len(UNIVERSE["instruments"]))
+        self.assertGreater(len(world.markets), 2300)
+        self.assertIn(UNIVERSE["quote_dates"]["上市"], world.close_reference)
         self.assertEqual(world.player.spot_settlement_days, 2)
         self.assertFalse({"ai", "reports", "bank"} & window_desk.WINDOWS.keys())
         self.assertFalse(any("Spotify" in item.label for item in self.app.expander))
@@ -65,6 +67,8 @@ class OfflineAppTests(unittest.TestCase):
         self.assertEqual(len(orders), 1)
         self.assertEqual(sum(int(row["股數"]) for row in fills), 3)
         self.assertEqual(export["timestamp"], world.timestamp)
+        daily = list(csv.DictReader(StringIO(files["afs_daily_prices.csv"].decode("utf-8-sig"))))
+        self.assertTrue({"價格幣別", "快照日期", "起始價格來源", "可模擬交易"} <= daily[0].keys())
 
     def test_credit_trading_remains_an_offline_simulation(self):
         from credit_trading import SHORT_SELL
@@ -94,6 +98,24 @@ class OfflineAppTests(unittest.TestCase):
         self.assertEqual(other.session_state["exchange"].markets["AF01"].quote_tick, 0)
         self.assertIsNone(other.session_state["exports"])
         self.assertIsNot(other.session_state["exchange"], self.app.session_state["exchange"])
+
+    def test_new_etf_filters_and_stoppable_forward(self):
+        self.app.selectbox(key="universe_filter").select("美債ETF").run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(len(self.app.selectbox(key="stock").options), 24)
+        self.app.selectbox(key="universe_filter").select("主動式ETF").run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(len(self.app.selectbox(key="stock").options), 46)
+        self.app.button(key="step1").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertEqual(self.app.session_state["fast_forward_target"], 54)
+        world = self.app.session_state["exchange"]
+        tick = next(iter(world.markets.values())).quote_tick
+        self.assertEqual(tick, 1)
+        self.app.button(key="stop_forward").click().run()
+        self.assertFalse(self.app.exception)
+        self.assertIsNone(self.app.session_state["fast_forward_target"])
+        self.assertEqual(next(iter(world.markets.values())).quote_tick, tick)
 
 
 if __name__ == "__main__":

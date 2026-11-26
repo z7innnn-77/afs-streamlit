@@ -26,7 +26,8 @@ MACRO_NEGATIVE = ("市場風險偏好降溫，資金轉趨保守", "供應鏈成
 
 # Price sensitivity per unit of rate surprise in this simulation.
 RATE_SENSITIVITY = {"金融": 0.30, "半導體": -1.20, "AI 與雲端": -1.35,
-                    "記憶體": -1.20, "生技醫療": -1.25, "消費": -0.85}
+                    "記憶體": -1.20, "生技醫療": -1.25, "消費": -0.85,
+                    "美債ETF": -2.0, "債券ETF": -1.4}
 
 
 

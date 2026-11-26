@@ -29,7 +29,7 @@ def render_credit_panel():
         st.caption("平倉若出現交割缺口，第二個模擬交易日首筆報價時仍未補足，就會記錄違約交割。")
 
     symbols = [symbol for symbol, market in world.markets.items()
-               if market.stock.active or symbol in account.long_positions or symbol in account.short_positions]
+               if market.stock.active and market.stock.tradable or symbol in account.long_positions or symbol in account.short_positions]
     symbol = st.selectbox("信用交易標的", symbols, key="afs_credit_symbol",
                           format_func=lambda code: f"{world.markets[code].stock.code or code} · {world.markets[code].stock.name}")
     market = world.markets[symbol]

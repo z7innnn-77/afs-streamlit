@@ -57,6 +57,18 @@ class Stock:
     day_trade_source: str = ""
     active: bool = True
     basket: tuple[tuple[str, float], ...] = ()
+    asset_type: str = "股票"
+    fund_type: str = ""
+    active_fund: bool = False
+    price_asof: str = ""
+    price_basis: str = "官方收盤"
+    price_source: str = ""
+    tradable: bool = True
+    currency: str = "TWD"
+
+    @property
+    def is_etf(self):
+        return self.asset_type == "ETF" or bool(self.basket)
 
 
 @dataclass(frozen=True)
@@ -132,6 +144,18 @@ NEW_INSTRUMENTS = tuple(Stock(**row) for row in EXPANSION["stocks"]) + tuple(
 EXPANDED_INSTRUMENTS = INSTRUMENTS + NEW_INSTRUMENTS
 EXPANSION_SYMBOLS = frozenset(stock.symbol for stock in NEW_INSTRUMENTS)
 EXPANDED_CLOSE = MARKET_CLOSE["close"] | {stock.code: stock.initial_price for stock in NEW_INSTRUMENTS}
+
+# Public edition: the complete embedded cash-market universe. ETF identity is
+# independent of holdings; overseas/bond funds must not track a made-up TW basket.
+from universe import UNIVERSE, load_instruments
+EXPANDED_INSTRUMENTS = load_instruments(Stock)
+STOCKS = tuple(s for s in EXPANDED_INSTRUMENTS if not s.is_etf)
+ETFS = tuple(s for s in EXPANDED_INSTRUMENTS if s.is_etf)
+INSTRUMENTS = EXPANDED_INSTRUMENTS
+EXPANSION_SYMBOLS = frozenset(s.symbol for s in EXPANDED_INSTRUMENTS)
+EXPANDED_CLOSE = {s.code: s.initial_price for s in EXPANDED_INSTRUMENTS}
+CATALOG = CATALOG | {"stocks": [r | {"index_weight_pct": r["taiwan_weight_pct"]} for r in UNIVERSE["instruments"] if r["asset_type"] == "股票"],
+                     "weight_asof": UNIVERSE["weight_asof"], "day_trade_asof": UNIVERSE["day_trade_asof"]}
 
 
 AI_INITIAL_SHARES = 20
@@ -356,9 +380,9 @@ class Player:
             if stock:
                 matched = min(quantity, same_day)
                 self.intraday_inventory[order.symbol] = same_day - matched
-                eligible = matched if stock.day_trade_verified and not stock.basket and timestamp[:10] <= DAY_TRADE_TAX_END else 0
-                tax = sales_tax(price, quantity, bool(stock.basket), eligible)
-                daytrade_tax = sales_tax(price, matched, bool(stock.basket), eligible)
+                eligible = matched if stock.day_trade_verified and not stock.is_etf and timestamp[:10] <= DAY_TRADE_TAX_END else 0
+                tax = sales_tax(price, quantity, stock.is_etf, eligible)
+                daytrade_tax = sales_tax(price, matched, stock.is_etf, eligible)
             cost = position.cost * quantity / position.quantity
             position.quantity -= quantity
             position.cost = position.cost - cost if position.quantity else 0.0
@@ -494,7 +518,7 @@ class Market:
     def trading_limits(self, reference):
         lower, upper = price_limits(reference)
         if self.realistic:
-            is_etf = bool(self.stock.basket)
+            is_etf = self.stock.is_etf
             lower = align_price(lower, is_etf, upward=True)
             upper = align_price(upper, is_etf, upward=False)
         return lower, upper
@@ -538,7 +562,7 @@ class Market:
         return activity, attention
 
     def indicative_book(self):
-        return build_book(self.price, *self.next_limits, bool(self.stock.basket), self.depth,
+        return build_book(self.price, *self.next_limits, self.stock.is_etf, self.depth,
                           self.phase, TICKS_PER_DAY)
 
     def announce(self, title, tone, power, reach, truth, anchor, *, source="手動", published_at=None, scope="個股"):
@@ -753,7 +777,7 @@ class Market:
         if self.realistic:
             book_lower, book_upper = (floor, ceiling) if basket_value is not None and floor <= ceiling else (lower, upper)
             depth = max(1, round(self.depth * (0.45 + activity)))
-            self.book = (build_book(self.price, book_lower, book_upper, bool(self.stock.basket),
+            self.book = (build_book(self.price, book_lower, book_upper, self.stock.is_etf,
                                     depth, self.phase, TICKS_PER_DAY) if activity else {"買入": [], "賣出": []})
             self.player_fills = match_player(self.book, market_orders, limit_orders)
             filled_player_net = sum(quantity if order.side == "買入" else -quantity
@@ -999,7 +1023,7 @@ class Exchange:
     """Weekday sessions, live prints and a shared player portfolio."""
     version = MODEL_VERSION
 
-    def __init__(self, n=100, seed=42, volatility=1.5, start_date=date(2026, 11, 2),
+    def __init__(self, n=8, seed=42, volatility=1.5, start_date=date(2026, 11, 2),
                  model_config=None, institution_config=None, index_base=10000.0, *,
                  initial_prices=None, baseline_date=None, instruments=INSTRUMENTS, spot_settlement_days=0):
         self.seed, self.tick, self.volatility = seed, 0, volatility
@@ -1276,6 +1300,8 @@ class Exchange:
         market = self.markets[symbol]
         if order_type == "市價" and supervision(market) == DISPOSITION:
             raise ValueError("處置股採分段撮合，請改送限價單。")
+        if not market.stock.tradable:
+            raise ValueError("此標的尚無可用的新臺幣官方價格，暫不開放模擬下單。")
         if not market.stock.active and side == "買入":
             raise ValueError("此標的已移出新清單，只供既有模擬部位賣出。")
         lower, upper = market.next_limits
@@ -1285,7 +1311,7 @@ class Exchange:
             if not lower <= limit_price <= upper:
                 raise ValueError(f"委託價格必須介於跌停 {lower:,.2f} 與漲停 {upper:,.2f} 元。")
             cents = round(limit_price * 100)
-            if market.realistic and cents % tick_cents(cents, bool(market.stock.basket)):
+            if market.realistic and cents % tick_cents(cents, market.stock.is_etf):
                 raise ValueError("委託價格不符合此價位的跳動單位。")
             if Decimal(str(limit_price)) != Decimal(str(limit_price)).quantize(Decimal("0.01")):
                 raise ValueError("委託價格最多兩位小數。")
@@ -1353,7 +1379,7 @@ class Exchange:
                     matching_market_orders = []
                 net = 0 if market.realistic else sum(o.remaining * (1 if o.side == "買入" else -1) for o in matching_market_orders)
                 market.volatility = self.volatility
-                if market.stock.tag == ACTIVE_ETF_TAG and market.phase == 0 and market.tick:
+                if market.stock.basket and market.stock.tag == ACTIVE_ETF_TAG and market.phase == 0 and market.tick:
                     self.rebalance_etf(market)
                 market.quote(common, sectors[market.stock.sector], net, sum(o.remaining for o in matching_market_orders), limit_orders,
                              market_orders=matching_market_orders,
@@ -1506,7 +1532,9 @@ class Exchange:
         for symbol, market in self.markets.items():
             rows = market.iter_logs() if kind == "logs" else getattr(market, kind)
             for row in rows:
-                yield {"股票代碼": symbol, "台股代號": market.stock.code, "股票名稱": market.stock.name, **row}
+                yield {"股票代碼": symbol, "台股代號": market.stock.code, "股票名稱": market.stock.name,
+                       "價格幣別": market.stock.currency, "快照日期": market.stock.price_asof,
+                       "起始價格來源": market.stock.price_basis, "可模擬交易": market.stock.tradable, **row}
 
 
 def upgrade_exchange(world):

@@ -159,6 +159,8 @@ class CreditAccount:
 
     @staticmethod
     def _validate_trade(market, action, shares):
+        if not market.stock.tradable:
+            raise ValueError("此標的尚無可用的新臺幣官方價格，暫不開放信用交易。")
         if action not in ACTIONS:
             raise ValueError("請選擇有效的信用交易方式。")
         if type(shares) is not int or shares <= 0:
@@ -237,7 +239,7 @@ class CreditAccount:
             raise ValueError("目前沒有可用的模擬價格。")
         gross = price * shares
         commission = money(fee(float(gross)))
-        tax = money(sales_tax(float(price), shares, bool(stock.basket))) if action in (FINANCE_SELL, SHORT_SELL) else ZERO
+        tax = money(sales_tax(float(price), shares, stock.is_etf)) if action in (FINANCE_SELL, SHORT_SELL) else ZERO
         positions = self._positions(action)
         position = positions.get(stock.symbol, CreditPosition())
         pnl = ZERO
