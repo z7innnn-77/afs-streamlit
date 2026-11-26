@@ -18,12 +18,15 @@ import zlib
 from typing import Optional
 
 from research_models import ModelConfig, ResearchEngine, Observation
+from credit_trading import CreditAccount
 from execution import (CALIBRATION, DAY_TRADE_TAX_END, align_price, build_book, fee, liquidity_size,
                        match_player, quote_volatility, sales_tax, tick_cents)
 from market_news import (AutoNewsConfig, EXTREME_SCENARIOS, EXTREME_SCENARIO_CHANCE, MARKET_SCENARIOS,
                          ORDINARY_SCENARIOS, ORDINARY_SCENARIO_CHANCE, RATE_SENSITIVITY,
                          analyst_headline, draw_news, explain_move)
 from institutions import InstitutionConfig, InstitutionBook, GROUPS, LARGE_CAP_WEIGHT_PCT
+from market_supervision import DISPOSITION, evaluate_supervision, supervision
+from spot_settlement import T2, due_day, next_weekday, settle_through
 
 STYLES = {
     "動能型": {"trend": 1.4, "news": 0.65, "value": 0.10, "herd": 0.30},
@@ -121,6 +124,14 @@ ETFS += tuple(
 NEW_ETF_SYMBOLS = {symbol for symbol, *_ in ADDED_ETFS}
 INDUSTRY_EXPANSION = frozenset(f"AF{ident}" for ident in range(94, 109))
 INSTRUMENTS = STOCKS + ETFS
+EXPANSION = json.loads((Path(__file__).resolve().parent / "data" / "catalog_expansion_20261102.json").read_text(encoding="utf-8"))
+NEW_INSTRUMENTS = tuple(Stock(**row) for row in EXPANSION["stocks"]) + tuple(
+    Stock(**(row | {"basket": tuple(tuple(holding) for holding in row["basket"])}))
+    for row in EXPANSION["etfs"]
+)
+EXPANDED_INSTRUMENTS = INSTRUMENTS + NEW_INSTRUMENTS
+EXPANSION_SYMBOLS = frozenset(stock.symbol for stock in NEW_INSTRUMENTS)
+EXPANDED_CLOSE = MARKET_CLOSE["close"] | {stock.code: stock.initial_price for stock in NEW_INSTRUMENTS}
 
 
 AI_INITIAL_SHARES = 20
@@ -169,7 +180,7 @@ class Event:
 
 QUOTE_MINUTES = 5
 TICKS_PER_DAY = 270 // QUOTE_MINUTES
-MODEL_VERSION = 29
+MODEL_VERSION = 31
 SCENARIO_DURATION_DAYS = 6
 EXTREME_VOLATILITY_TAG = "極端波動"
 ETF_TRACKING_BAND = 0.003
@@ -179,11 +190,13 @@ INDEX_WEIGHTS = {row["symbol"]: row["index_weight_pct"] for row in CATALOG["stoc
 INDEX_WEIGHTS.update({stock.symbol: 0.0 for stock in ETFS})
 
 
-def next_weekday(day):
-    day += timedelta(days=1)
-    while day.weekday() >= 5:
-        day += timedelta(days=1)
-    return day
+def default_index_weights(markets):
+    if not EXPANSION_SYMBOLS.intersection(markets):
+        return {code: INDEX_WEIGHTS.get(code, 0.0) for code in markets}
+    weights = {code: market.stock.taiwan_weight_pct if market.stock.active else 0
+               for code, market in markets.items()}
+    total = sum(weights.values())
+    return {code: value / total * 100 for code, value in weights.items()}
 
 
 def price_limits(reference):
@@ -224,7 +237,12 @@ class Order:
 
 
 class Player:
-    def __init__(self, cash=1_000_000.0):
+    def __init__(self, cash=1_000_000.0, *, spot_settlement_days=0):
+        if spot_settlement_days not in (0, T2):
+            raise ValueError("現股交割規則只支援成交即入帳或 T+2。")
+        self.spot_settlement_days = spot_settlement_days
+        self.spot_pending = {}
+        self.account_name = "AFS 玩家"
         self.initial_cash = float(cash)
         self.cash = float(cash)
         self.deposited_cash = 0.0
@@ -256,14 +274,41 @@ class Player:
 
     @property
     def available_cash(self):
-        return round(self.cash - sum(o.reserved_cash for o in self.pending), 2)
+        return round(self.cash - self.pending_payable - self.reserved_order_cash, 2)
+
+    @property
+    def reserved_order_cash(self):
+        return sum(o.reserved_cash for o in self.pending)
+
+    @property
+    def pending_receivable(self):
+        return round(sum(receivable for receivable, _ in self.spot_pending.values()), 2)
+
+    @property
+    def pending_payable(self):
+        return round(-sum(payable for _, payable in self.spot_pending.values()), 2)
+
+    def record_spot_cash(self, timestamp, signed_cash):
+        if not self.spot_settlement_days:
+            self.cash = round(self.cash + signed_cash, 2)
+            return
+        day = due_day(timestamp)
+        receivable, payable = self.spot_pending.get(day, (0.0, 0.0))
+        self.spot_pending[day] = (
+            round(receivable + max(0, signed_cash), 2),
+            round(payable + min(0, signed_cash), 2),
+        )
+
+    def settle_spot_cash(self, trading_day):
+        self.cash = round(self.cash + settle_through(self.spot_pending, trading_day), 2)
 
     def available_shares(self, symbol):
         held = self.positions.get(symbol, Position()).quantity
         return held - sum(o.remaining for o in self.pending if o.symbol == symbol and o.side == "賣出")
 
     def wealth(self, markets):
-        return self.cash + sum(p.quantity * markets[s].price for s, p in self.positions.items())
+        return (self.cash + self.pending_receivable - self.pending_payable
+                + sum(p.quantity * markets[s].price for s, p in self.positions.items()))
 
     def daytrade_summary(self, day):
         queues = defaultdict(deque)
@@ -303,7 +348,6 @@ class Player:
             self.intraday_inventory.clear()
         same_day = self.intraday_inventory.get(order.symbol, 0)
         if order.side == "買入":
-            self.cash = round(self.cash - gross - commission, 2)
             position.quantity += quantity
             position.cost += gross + commission
             if stock:
@@ -320,7 +364,8 @@ class Player:
             position.cost = position.cost - cost if position.quantity else 0.0
             realized = gross - cost - commission - tax
             self.realized += realized
-            self.cash = round(self.cash + gross - commission - tax, 2)
+        signed_cash = round(-gross - commission if order.side == "買入" else gross - commission - tax, 2)
+        self.record_spot_cash(timestamp, signed_cash)
         order.filled_quantity += quantity
         order.filled_value = round(order.filled_value + gross, 2)
         if stock and order.side == "買入":
@@ -340,14 +385,15 @@ class Player:
             "賣方": "做市商" if order.side == "買入" else "玩家",
             "成交價": price, "成交金額": gross, "已實現損益": round(realized, 2),
             "手續費": commission, "證交稅": tax, "當沖證交稅": daytrade_tax, "當沖股數": matched,
-            "交割金額": round(-gross - commission if order.side == "買入" else gross - commission - tax, 2),
+            "交割金額": signed_cash,
             "委託類型": order.order_type, "委託價": order.limit_price,
         })
 
 
 class Market:
     def __init__(self, n: int = 100, seed: int = 42, stock: Optional[Stock] = None,
-                 volatility: float = 1.5, start_date: date = date(2026, 11, 2), model_config=None, institution_config=None):
+                 volatility: float = 1.5, start_date: date = date(2026, 11, 2), model_config=None,
+                 institution_config=None, *, baseline_date=None):
         if n < 1:
             raise ValueError("n must be positive")
         if start_date.weekday() >= 5:
@@ -362,7 +408,7 @@ class Market:
         self.environment_rng = random.Random(seed + 2000003)
         self.tick = self.quote_tick = self.phase = 0
         self.start_date = start_date
-        self.trading_date = start_date - timedelta(days=1)
+        self.trading_date = baseline_date or start_date - timedelta(days=1)
         while self.trading_date.weekday() >= 5:
             self.trading_date -= timedelta(days=1)
         self.price = float(self.stock.initial_price)
@@ -635,8 +681,10 @@ class Market:
         if not activity:
             institutional_plans = []
         institutional_net = sum(q for _, q, _ in institutional_plans)
+        credit_fills = getattr(self, "pending_credit_fills", ())
+        credit_net = sum(q for _, q, _, _ in credit_fills)
         retail_net = sum(q for (_, q, _), limit in zip(proposals, agent_limits) if limit is None) + player_net
-        net = retail_net + institutional_net
+        net = retail_net + institutional_net + credit_net
         old_price = self.price
         price_forming_net = net
         # Order flow is a drift per session; shocks scale with sqrt(time).
@@ -655,6 +703,10 @@ class Market:
                 group_net = sum(q for account, q, _ in institutional_plans if account.group == group)
                 multiplier = FOREIGN_PRICE_IMPACT_MULTIPLIER if group == "外資" else 1
                 order_parts[f"{group}買賣力道"] = group_net * impact_factor * multiplier
+        if credit_net:
+            depth = max(1, self.depth)
+            cap = min(0.004, 0.65 * quote_volatility(self.calibration, TICKS_PER_DAY)) if self.calibration else 0.002
+            order_parts["信用成交買賣力道"] = cap * math.tanh(credit_net / (2 * depth))
         if self.realistic and self.calibration:
             # Small simulated populations can put an outsized fraction of the
             # entire market on one side. Scale flow to the calibrated price regime.
@@ -742,6 +794,8 @@ class Market:
         explanation_fields.update({f"{key}貢獻 (百分點)": value for key, value in self.last_explanation["分解"].items()})
         explanation_fields.update({"前價": old_price, "主動淨需求": price_forming_net,
                                    "作用新聞": event.title if event and event.power > 0 and decay >= 0.01 else ""})
+        if credit_fills:
+            explanation_fields["信用本筆淨成交股數"] = credit_net
         if self.realistic:
             explanation_fields["玩家本筆淨成交股數"] = filled_player_net
             if followed:
@@ -772,6 +826,7 @@ class Market:
             self.player_fills = [(o, self.price, o.remaining)
                                  for o in sorted((*market_orders, *self.matched_limits), key=lambda order: order.ident)]
         other_fills = [(account.sleeve, qty, None) for account, qty, _ in institutional_plans]
+        other_fills.extend(credit_fills)
         for order, execution_price, quantity in self.player_fills:
             other_fills.append(("玩家", quantity if order.side == "買入" else -quantity, order.ident, execution_price))
         if not market_orders and player_volume:
@@ -779,8 +834,10 @@ class Market:
             sold = player_volume - bought
             other_fills.extend(("模擬委託", qty, None) for qty in (bought, -sold) if qty)
         volume = sum(abs(qty) for _, qty, _ in proposals) + sum(abs(fill[1]) for fill in other_fills)
-        turnover = round(self.price * (volume - sum(q for _, _, q in self.player_fills)) +
-                         sum(price * q for _, price, q in self.player_fills), 2)
+        credit_volume = sum(abs(q) for _, q, _, _ in credit_fills)
+        turnover = round(self.price * (volume - credit_volume - sum(q for _, _, q in self.player_fills)) +
+                         sum(price * q for _, price, q in self.player_fills) +
+                         sum(price * abs(q) for _, q, _, price in credit_fills), 2)
         self.previous_price = old_price
         self.previous_imbalance = net / max(1, volume)
         self.quote_tick += 1
@@ -844,6 +901,8 @@ class Market:
             ]
             self.log_batches.append(self.pack_logs(day_logs))
             self.phase = 0
+        if credit_fills:
+            self.pending_credit_fills = []
         return record
 
     @staticmethod
@@ -887,7 +946,7 @@ class WeightedIndex:
     """Fixed synthetic share basket, with drifting current constituent weights."""
 
     def __init__(self, markets, weights=None, base_points=10000.0):
-        values = {code: INDEX_WEIGHTS.get(code, 0.0) for code in markets} if weights is None else weights
+        values = default_index_weights(markets) if weights is None else weights
         if set(values) != set(markets):
             raise ValueError("權重必須包含所有股票。")
         if any(isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v) or v < 0 for v in values.values()):
@@ -941,15 +1000,19 @@ class Exchange:
     version = MODEL_VERSION
 
     def __init__(self, n=100, seed=42, volatility=1.5, start_date=date(2026, 11, 2),
-                 model_config=None, institution_config=None, index_base=10000.0):
+                 model_config=None, institution_config=None, index_base=10000.0, *,
+                 initial_prices=None, baseline_date=None, instruments=INSTRUMENTS, spot_settlement_days=0):
         self.seed, self.tick, self.volatility = seed, 0, volatility
         self.quote_minutes = QUOTE_MINUTES
         self.rng = random.Random(seed + 3000003)
-        self.markets = {
-            stock.symbol: Market(n, seed + (int(stock.symbol[2:]) - 1) * 1009, stock, volatility, start_date, model_config, institution_config)
-            for stock in INSTRUMENTS
-        }
-        self.player = Player()
+        self.markets = {}
+        for stock in instruments:
+            if initial_prices and stock.code in initial_prices:
+                stock = replace(stock, initial_price=initial_prices[stock.code])
+            seed_offset = (int(stock.symbol[2:]) - 1) * 1009
+            self.markets[stock.symbol] = Market(n, seed + seed_offset, stock, volatility, start_date,
+                                               model_config, institution_config, baseline_date=baseline_date)
+        self.player = Player(spot_settlement_days=spot_settlement_days)
         self.index = WeightedIndex(self.markets, base_points=index_base)
         self.schema_version = MODEL_VERSION
         self.auto_running = False
@@ -1090,6 +1153,8 @@ class Exchange:
         before = self.policy_rate_bps
         after = max(0, min(1000, before + basis_points))
         change = after - before
+        if change and hasattr(self.player, 'sync_bank_policy'):
+            self.player.sync_bank_policy(after)
         if change:
             tick = max(market.quote_tick for market in self.markets.values())
             combined = self.policy_pressure(tick) + change * 0.000018
@@ -1198,6 +1263,8 @@ class Exchange:
         return f"{market.trading_date.isoformat()} {market.clock}"
 
     def place_order(self, symbol, side, quantity, order_type="市價", limit_price=None):
+        if getattr(self.player, 'settlement_locked', False):
+            raise ValueError('個人交割戶已鎖定，請先處理未付交割款。')
         if symbol not in self.markets:
             raise ValueError("請選擇有效股票。")
         if side not in ("買入", "賣出"):
@@ -1207,6 +1274,8 @@ class Exchange:
         if order_type not in ("市價", "限價"):
             raise ValueError("請選擇市價或限價。")
         market = self.markets[symbol]
+        if order_type == "市價" and supervision(market) == DISPOSITION:
+            raise ValueError("處置股採分段撮合，請改送限價單。")
         if not market.stock.active and side == "買入":
             raise ValueError("此標的已移出新清單，只供既有模擬部位賣出。")
         lower, upper = market.next_limits
@@ -1253,6 +1322,8 @@ class Exchange:
         progress = [market.quote_tick for market in self.markets.values()]
         recovering = min(progress) != max(progress)
         first = next(iter(self.markets.values()))
+        if not recovering and hasattr(self.player, 'open_banking_day'):
+            self.player.open_banking_day(date.fromisoformat(self.next_timestamp[:10]))
         index_last = self.index.quotes[-1] if self.index.quotes else None
         imported_ticks = len(getattr(self, "imported_days", ())) * TICKS_PER_DAY
         rebuild_index = recovering or (first.quote_tick > imported_ticks and (
@@ -1277,12 +1348,15 @@ class Exchange:
                 orders = [o for o in self.player.pending if o.symbol == symbol]
                 market_orders = [o for o in orders if o.order_type == "市價"]
                 limit_orders = [o for o in orders if o.order_type == "限價"]
-                net = 0 if market.realistic else sum(o.remaining * (1 if o.side == "買入" else -1) for o in market_orders)
+                matching_market_orders = market_orders
+                if supervision(market) == DISPOSITION:
+                    matching_market_orders = []
+                net = 0 if market.realistic else sum(o.remaining * (1 if o.side == "買入" else -1) for o in matching_market_orders)
                 market.volatility = self.volatility
                 if market.stock.tag == ACTIVE_ETF_TAG and market.phase == 0 and market.tick:
                     self.rebalance_etf(market)
-                market.quote(common, sectors[market.stock.sector], net, sum(o.remaining for o in market_orders), limit_orders,
-                             market_orders=market_orders,
+                market.quote(common, sectors[market.stock.sector], net, sum(o.remaining for o in matching_market_orders), limit_orders,
+                             market_orders=matching_market_orders,
                              basket_value=self.basket_value(market.stock, market.quote_tick),
                              basket_previous_close=self.basket_value(
                                  market.stock, market.quote_tick - market.quote_tick % TICKS_PER_DAY - 1),
@@ -1291,7 +1365,7 @@ class Exchange:
                 for order, price, quantity in market.player_fills:
                     self.player.fill(order, price, f"{market.trading_date.isoformat()} {market.clock}",
                                      market.stock.name, quantity, stock=market.stock if market.realistic else None)
-                if market.realistic:
+                if market.realistic or not matching_market_orders:
                     for order in market_orders:
                         if order.remaining:
                             order.status = "部分成交餘量取消" if order.filled_quantity else "未成交已取消"
@@ -1300,7 +1374,16 @@ class Exchange:
                         if order.status in ("待成交", "部分成交"):
                             order.status = "部分成交餘量到期" if order.filled_quantity else "已到期"
                 market.player_fills = []
-        self.tick = next(iter(self.markets.values())).tick
+        tick = next(iter(self.markets.values())).tick
+        if tick > self.tick:
+            evaluate_supervision(self.markets, tick)
+        self.tick = tick
+        self.player.settle_spot_cash(first.trading_date)
+        if hasattr(self, "credit_account"):
+            self.credit_account.update_settlement(self.timestamp[:10])
+            self.credit_account.advance_orders(self.markets)
+        if hasattr(self, "credit_automation"):
+            self.credit_automation.advance(self, target)
         if rebuild_index:
             self.reweight_index({code: weight * 100 for code, weight in self.index.weights.items()})
             return
@@ -1429,7 +1512,15 @@ class Exchange:
 def upgrade_exchange(world):
     """Expand a live world while preserving existing cash, holdings and prints."""
     world.__class__ = Exchange
+    if hasattr(world, "credit_account"):
+        world.credit_account.__class__ = CreditAccount
     world.player.__class__ = Player
+    if not hasattr(world.player, "spot_settlement_days"):
+        world.player.spot_settlement_days = 0
+        world.player.spot_pending = {}
+    if getattr(world, "schema_version", None) in (29, 30):
+        world.schema_version = MODEL_VERSION
+        return world
     if not hasattr(world.player, "intraday_inventory"):
         player = world.player
         player.intraday_inventory = {}
@@ -1455,7 +1546,8 @@ def upgrade_exchange(world):
         config = ModelConfig(**config.to_dict())
     old_weights = dict(world.index.weights) if hasattr(world, "index") else {}
     old_sectors = list(dict.fromkeys(m.stock.sector for m in world.markets.values()))
-    known = {stock.symbol: stock for stock in INSTRUMENTS}
+    instruments = EXPANDED_INSTRUMENTS if EXPANSION_SYMBOLS.intersection(world.markets) else INSTRUMENTS
+    known = {stock.symbol: stock for stock in instruments}
     for market in world.markets.values():
         market.__class__ = Market
         if not hasattr(market, "etf_allocation"):
@@ -1544,13 +1636,13 @@ def upgrade_exchange(world):
     count = first.quote_tick
     additions = []
     newly_listed = set()
-    for stock in INSTRUMENTS:
+    for stock in instruments:
         if stock.symbol not in world.markets:
             market = Market(first.n, world.seed + (int(stock.symbol[2:]) - 1) * 1009,
                             stock, world.volatility, first.start_date, config, institutional_config)
             world.markets[stock.symbol] = market
             if (stock.tag == EXTREME_VOLATILITY_TAG or stock.symbol in NEW_ETF_SYMBOLS
-                    or stock.symbol in INDUSTRY_EXPANSION):
+                    or stock.symbol in INDUSTRY_EXPANSION or stock.symbol in EXPANSION_SYMBOLS):
                 # List new instruments at the current clock instead of fabricating prior trades.
                 market.tick, market.quote_tick, market.phase = first.tick, first.quote_tick, first.phase
                 market.trading_date = first.trading_date
@@ -1601,7 +1693,7 @@ def upgrade_exchange(world):
     weights = ({code: old_weights.get(code, 0) * 100 for code in world.markets}
                if all(code in old_weights or code in newly_listed or market.stock.basket
                       for code, market in world.markets.items())
-               else {code: INDEX_WEIGHTS.get(code, 0.0) for code in world.markets})
+               else default_index_weights(world.markets))
     if len({market.quote_tick for market in world.markets.values()}) > 1:
         # A live traceback can leave different-length histories. Bind all new
         # methods first, finish the interrupted print, then rebuild the index.

@@ -1,0 +1,121 @@
+:root {
+  --afs-theme-glass: color-mix(in srgb, var(--afs-theme-panel) var(--afs-theme-opacity), transparent);
+  --afs-theme-control: color-mix(in srgb, var(--afs-theme-raised) 36%, transparent);
+  --afs-theme-active: color-mix(in srgb, var(--afs-theme-selected) 54%, transparent);
+  --afs-theme-popup: color-mix(in srgb, var(--afs-theme-raised) 92%, transparent);
+}
+[data-testid="stMain"], [data-testid="stToolbar"] {
+  background-color: transparent;
+  color: var(--afs-theme-ink);
+}
+:is([data-testid="stHeader"], [data-testid="stSidebar"]) {
+  background-color: var(--afs-theme-glass);
+  color: var(--afs-theme-ink);
+  border-color: var(--afs-theme-edge);
+}
+[data-testid="stHeader"] button { color: var(--afs-theme-ink); }
+[data-testid="stHeader"] button:hover { background-color: var(--afs-theme-active); }
+.st-key-afs_workspace [data-afs-grid] { background: transparent; }
+.st-key-afs_workspace :is([data-afs-slot], .afs-dock) { background: var(--afs-theme-glass); }
+@media (max-width: 880px) {
+  .st-key-afs_workspace .afs-dock-list { background: var(--afs-theme-popup); }
+}
+.st-key-afs_workspace :is(.afs-window-title, .afs-resize) { background: var(--afs-theme-control); }
+.st-key-afs_workspace :is([data-afs-front] .afs-window-title, .afs-dock-list button[aria-current="true"],
+                          .afs-dock button:hover) { background: var(--afs-theme-active); }
+.st-key-afs_workspace_quote {
+  text-shadow: 0 1px 3px var(--afs-theme-panel), 0 0 7px var(--afs-theme-panel);
+}
+
+/* Native controls inside the workspace, sidebar, and Streamlit overlay portals. */
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is([data-testid="stHeading"], [data-testid="stMarkdownContainer"] > p, [data-testid="stMetricValue"],
+      [data-testid="stWidgetLabel"], summary, input, textarea, [role="combobox"]):not([data-testid="stAlert"] *, button *) {
+  color: var(--afs-theme-ink);
+}
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is([data-testid="stCaptionContainer"] p, [data-testid="stMetricLabel"] p) {
+  color: var(--afs-theme-muted);
+}
+
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is([data-baseweb="input"], [data-baseweb="base-input"], [data-baseweb="select"] > div,
+      :is([data-testid="stSelectbox"], [data-testid="stMultiSelect"]) [role="group"]:has([role="combobox"]),
+      [data-testid="stNumberInputContainer"], [data-testid="stTextInputRootElement"], [data-testid="stTextAreaRootElement"],
+      [data-testid="stFileUploaderDropzone"], [data-testid="stExpander"] summary,
+      button[kind="secondary"], button[kind="secondaryFormSubmit"]):not(.st-key-sell *, .st-key-afs_credit_trade button) {
+  background-color: var(--afs-theme-control);
+  color: var(--afs-theme-ink);
+  border-color: var(--afs-theme-edge);
+}
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is([data-testid="stForm"], [data-testid="stExpander"] details) {
+  border-color: var(--afs-theme-edge);
+}
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is([role="group"]:has([role="combobox"]), [data-testid="stNumberInputContainer"],
+      [data-testid="stTextInputRootElement"], [data-testid="stTextAreaRootElement"]):focus-within {
+  border-color: var(--afs-theme-accent);
+}
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is(button[kind="primary"], button[kind="primaryFormSubmit"]):not(:disabled, .st-key-buy *, .st-key-afs_credit_trade *) {
+  background-color: var(--afs-theme-accent);
+  color: var(--afs-theme-on-accent);
+  border-color: var(--afs-theme-accent);
+}
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is(button[kind="primary"], button[kind="primaryFormSubmit"], button[kind="secondary"], button[kind="secondaryFormSubmit"]):disabled:not(.st-key-buy *, .st-key-sell *, .st-key-afs_credit_trade *) {
+  background-color: var(--afs-theme-control);
+  color: var(--afs-theme-muted);
+  border-color: var(--afs-theme-edge);
+}
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is(button[kind="secondary"], button[kind="secondaryFormSubmit"], [data-testid="stExpander"] summary,
+      [data-testid="stNumberInputStepUp"], [data-testid="stNumberInputStepDown"]):not(:disabled, .st-key-sell *, .st-key-afs_credit_trade button):hover {
+  background-color: var(--afs-theme-active);
+}
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  :is(button, input, summary, [role="combobox"]):focus-visible {
+  outline: 2px solid var(--afs-theme-accent);
+  outline-offset: 2px;
+}
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  span:has(> input[role="switch"]) + div { background-color: var(--afs-theme-edge); }
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  span:has(> input[role="switch"]) + div > div { background-color: var(--afs-theme-ink); }
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  span:has(> input[role="switch"]:checked) + div { background-color: var(--afs-theme-accent); }
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"])
+  span:has(> input[role="switch"]:checked) + div > div { background-color: var(--afs-theme-on-accent); }
+
+:is([data-testid="stSelectboxVirtualDropdown"], [data-testid="stMultiSelectDropdown"],
+    [data-testid="stPopoverBody"], [data-testid="stMainMenuPopover"]),
+[data-baseweb="popover"] [role="listbox"] {
+  background-color: var(--afs-theme-popup);
+  color: var(--afs-theme-ink);
+  border-color: var(--afs-theme-edge);
+}
+:is([data-testid="stSelectboxVirtualDropdown"], [data-testid="stMultiSelectDropdown"],
+    [data-testid="stMainMenuPopover"]) :is([role="option"], [role^="menuitem"]) {
+  color: var(--afs-theme-ink);
+}
+:is([data-testid="stSelectboxVirtualDropdown"], [data-testid="stMultiSelectDropdown"],
+    [data-testid="stMainMenuPopover"]) :is([role="option"], [role^="menuitem"]):is(:hover, [data-focused], [aria-selected="true"]),
+[data-baseweb="popover"] [role="option"]:is(:hover, [aria-selected="true"]) {
+  background-color: var(--afs-theme-selected);
+  color: var(--afs-theme-ink);
+}
+
+:is([data-testid="stSidebar"], .st-key-afs_workspace, [data-testid="stPopoverBody"]) [data-testid="stAlertContainer"] {
+  --afs-alert-accent: var(--afs-theme-accent);
+  background-color: color-mix(in srgb, var(--afs-alert-accent) 18%, transparent);
+  color: var(--afs-theme-ink);
+  border-inline-start: 3px solid var(--afs-alert-accent);
+}
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentWarning"]) { --afs-alert-accent: #c88b30; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentError"]) { --afs-alert-accent: #e05a63; }
+[data-testid="stAlertContainer"]:has([data-testid="stAlertContentSuccess"]) { --afs-alert-accent: #3c9f7f; }
+.st-key-afs_workspace :is(.st-key-sell, .st-key-afs_credit_trade [data-testid="stFormSubmitButton"]) {
+  color: var(--afs-native-ink);
+}
+.st-key-afs_workspace .afs-credit-effect strong { color: var(--afs-theme-ink); }

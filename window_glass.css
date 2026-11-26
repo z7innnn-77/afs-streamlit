@@ -1,0 +1,33 @@
+:root {
+  --afs-liquid-blur: blur(12px) saturate(1.24);
+  --afs-liquid-sheen:
+    radial-gradient(ellipse 95% 3.5rem at 13% 0%, rgb(255 255 255 / 17%), transparent),
+    linear-gradient(145deg, rgb(255 255 255 / 6%), transparent 62%);
+  --afs-liquid-rim:
+    inset 0 1px 0 rgb(255 255 255 / 32%),
+    inset 0 -1px 0 rgb(255 255 255 / 8%);
+  --afs-liquid-shadow: var(--afs-liquid-rim), 0 .5rem 1.4rem rgb(0 0 0 / 15%);
+}
+:is([data-testid="stHeader"], [data-testid="stSidebar"]),
+.st-key-afs_workspace :is([data-afs-slot], .afs-dock) {
+  -webkit-backdrop-filter: var(--afs-liquid-blur);
+  backdrop-filter: var(--afs-liquid-blur);
+  background-image: var(--afs-liquid-sheen);
+  box-shadow: var(--afs-liquid-rim);
+}
+.st-key-afs_workspace :is([data-afs-slot], .afs-dock) {
+  box-shadow: var(--afs-liquid-shadow);
+  border-radius: 13px;
+}
+.st-key-afs_workspace .afs-window-title { border-radius: 12px 12px 0 0; }
+.st-key-afs_workspace [data-afs-slot][data-afs-front] { border-color: var(--afs-theme-accent); }
+@media (max-width: 880px) {
+  :root { --afs-liquid-blur: blur(8px) saturate(1.16); }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --afs-liquid-blur: none;
+    --afs-liquid-sheen: none;
+    --afs-theme-glass: var(--afs-theme-panel);
+  }
+}

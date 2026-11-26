@@ -1,0 +1,859 @@
+{
+  "date": "2026-11-02",
+  "sources": {
+    "TWSE": "https://www.twse.com.tw/rwd/zh/afterTrading/MI_INDEX?date=20261102&type=ALLBUT0999&response=json",
+    "TPEx": "https://www.tpex.org.tw/www/zh-tw/afterTrading/dailyQuotes?date=2026%2F11%2F02&response=json"
+  },
+  "weight_asof": "2026-10-30",
+  "day_trade_asof": "2026-11-02",
+  "stocks": [
+    {
+      "symbol": "AF109",
+      "code": "3045",
+      "name": "台灣大",
+      "sector": "通信網路",
+      "initial_price": 133.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.3367
+    },
+    {
+      "symbol": "AF110",
+      "code": "4904",
+      "name": "遠傳",
+      "sector": "通信網路",
+      "initial_price": 113.5,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.2714
+    },
+    {
+      "symbol": "AF111",
+      "code": "2345",
+      "name": "智邦",
+      "sector": "通信網路",
+      "initial_price": 1615.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.6139
+    },
+    {
+      "symbol": "AF112",
+      "code": "2379",
+      "name": "瑞昱",
+      "sector": "半導體",
+      "initial_price": 785.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.2804
+    },
+    {
+      "symbol": "AF113",
+      "code": "3034",
+      "name": "聯詠",
+      "sector": "半導體",
+      "initial_price": 571.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.2382
+    },
+    {
+      "symbol": "AF114",
+      "code": "2377",
+      "name": "微星",
+      "sector": "AI 與雲端",
+      "initial_price": 156.5,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.0901
+    },
+    {
+      "symbol": "AF115",
+      "code": "2357",
+      "name": "華碩",
+      "sector": "AI 與雲端",
+      "initial_price": 912.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.4559
+    },
+    {
+      "symbol": "AF116",
+      "code": "2356",
+      "name": "英業達",
+      "sector": "AI 與雲端",
+      "initial_price": 59.6,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.1446
+    },
+    {
+      "symbol": "AF117",
+      "code": "2353",
+      "name": "宏碁",
+      "sector": "AI 與雲端",
+      "initial_price": 30.3,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.0628
+    },
+    {
+      "symbol": "AF118",
+      "code": "2395",
+      "name": "研華",
+      "sector": "AI 與雲端",
+      "initial_price": 655.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.4003
+    },
+    {
+      "symbol": "AF119",
+      "code": "3008",
+      "name": "大立光",
+      "sector": "光學",
+      "initial_price": 5490.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.4811
+    },
+    {
+      "symbol": "AF120",
+      "code": "1590",
+      "name": "亞德客-KY",
+      "sector": "機器人",
+      "initial_price": 1090.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.1457
+    },
+    {
+      "symbol": "AF121",
+      "code": "1503",
+      "name": "士電",
+      "sector": "重電",
+      "initial_price": 185.5,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.0655
+    },
+    {
+      "symbol": "AF122",
+      "code": "1513",
+      "name": "中興電",
+      "sector": "重電",
+      "initial_price": 154.0,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.0521
+    },
+    {
+      "symbol": "AF123",
+      "code": "1605",
+      "name": "華新",
+      "sector": "電線電纜",
+      "initial_price": 37.6,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.1079
+    },
+    {
+      "symbol": "AF124",
+      "code": "1102",
+      "name": "亞泥",
+      "sector": "水泥",
+      "initial_price": 38.1,
+      "volatility": 0.85,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.0914
+    },
+    {
+      "symbol": "AF125",
+      "code": "2637",
+      "name": "慧洋-KY",
+      "sector": "航運",
+      "initial_price": 101.5,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.0508
+    },
+    {
+      "symbol": "AF126",
+      "code": "2618",
+      "name": "長榮航",
+      "sector": "航運",
+      "initial_price": 43.15,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.1562
+    },
+    {
+      "symbol": "AF127",
+      "code": "2610",
+      "name": "華航",
+      "sector": "航運",
+      "initial_price": 20.65,
+      "volatility": 1.65,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.0839
+    },
+    {
+      "symbol": "AF128",
+      "code": "2801",
+      "name": "彰銀",
+      "sector": "金融",
+      "initial_price": 30.85,
+      "volatility": 0.85,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.2508
+    },
+    {
+      "symbol": "AF129",
+      "code": "2892",
+      "name": "第一金",
+      "sector": "金融",
+      "initial_price": 43.65,
+      "volatility": 0.85,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.4345
+    },
+    {
+      "symbol": "AF130",
+      "code": "5880",
+      "name": "合庫金",
+      "sector": "金融",
+      "initial_price": 29.05,
+      "volatility": 0.85,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.3158
+    },
+    {
+      "symbol": "AF131",
+      "code": "5871",
+      "name": "中租-KY",
+      "sector": "金融",
+      "initial_price": 105.0,
+      "volatility": 0.85,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.1248
+    },
+    {
+      "symbol": "AF132",
+      "code": "9910",
+      "name": "豐泰",
+      "sector": "消費",
+      "initial_price": 68.9,
+      "volatility": 0.85,
+      "liquidity": 1.25,
+      "exchange": "上市",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TWSE",
+      "taiwan_weight_pct": 0.0467
+    },
+    {
+      "symbol": "AF133",
+      "code": "6488",
+      "name": "環球晶",
+      "sector": "半導體",
+      "initial_price": 760.0,
+      "volatility": 2.0,
+      "liquidity": 0.85,
+      "exchange": "上櫃",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TPEx",
+      "taiwan_weight_pct": 0
+    },
+    {
+      "symbol": "AF134",
+      "code": "8299",
+      "name": "群聯",
+      "sector": "記憶體",
+      "initial_price": 1875.0,
+      "volatility": 2.0,
+      "liquidity": 0.85,
+      "exchange": "上櫃",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TPEx",
+      "taiwan_weight_pct": 0
+    },
+    {
+      "symbol": "AF135",
+      "code": "3260",
+      "name": "威剛",
+      "sector": "記憶體",
+      "initial_price": 340.5,
+      "volatility": 2.0,
+      "liquidity": 0.85,
+      "exchange": "上櫃",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TPEx",
+      "taiwan_weight_pct": 0
+    },
+    {
+      "symbol": "AF136",
+      "code": "3529",
+      "name": "力旺",
+      "sector": "半導體",
+      "initial_price": 2395.0,
+      "volatility": 2.0,
+      "liquidity": 0.85,
+      "exchange": "上櫃",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TPEx",
+      "taiwan_weight_pct": 0
+    },
+    {
+      "symbol": "AF137",
+      "code": "3105",
+      "name": "穩懋",
+      "sector": "半導體",
+      "initial_price": 588.0,
+      "volatility": 2.0,
+      "liquidity": 0.85,
+      "exchange": "上櫃",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TPEx",
+      "taiwan_weight_pct": 0
+    },
+    {
+      "symbol": "AF138",
+      "code": "4966",
+      "name": "譜瑞-KY",
+      "sector": "半導體",
+      "initial_price": 485.0,
+      "volatility": 2.0,
+      "liquidity": 0.85,
+      "exchange": "上櫃",
+      "tag": "新增台股",
+      "day_trade_verified": true,
+      "day_trade_asof": "2026-11-02",
+      "day_trade_source": "TPEx",
+      "taiwan_weight_pct": 0
+    }
+  ],
+  "etfs": [
+    {
+      "symbol": "AF139",
+      "code": "0052",
+      "name": "富邦科技",
+      "sector": "ETF",
+      "initial_price": 60.3,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF01",
+          0.48
+        ],
+        [
+          "AF13",
+          0.19
+        ],
+        [
+          "AF112",
+          0.12
+        ],
+        [
+          "AF113",
+          0.11
+        ],
+        [
+          "AF16",
+          0.1
+        ]
+      ]
+    },
+    {
+      "symbol": "AF140",
+      "code": "0055",
+      "name": "元大MSCI金融",
+      "sector": "ETF",
+      "initial_price": 51.95,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF07",
+          0.23
+        ],
+        [
+          "AF20",
+          0.22
+        ],
+        [
+          "AF21",
+          0.21
+        ],
+        [
+          "AF129",
+          0.18
+        ],
+        [
+          "AF130",
+          0.16
+        ]
+      ]
+    },
+    {
+      "symbol": "AF141",
+      "code": "00850",
+      "name": "元大臺灣ESG永續",
+      "sector": "ETF",
+      "initial_price": 89.55,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF01",
+          0.35
+        ],
+        [
+          "AF14",
+          0.2
+        ],
+        [
+          "AF19",
+          0.15
+        ],
+        [
+          "AF07",
+          0.15
+        ],
+        [
+          "AF109",
+          0.15
+        ]
+      ]
+    },
+    {
+      "symbol": "AF142",
+      "code": "00900",
+      "name": "富邦特選高股息30",
+      "sector": "ETF",
+      "initial_price": 19.45,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF08",
+          0.24
+        ],
+        [
+          "AF07",
+          0.22
+        ],
+        [
+          "AF126",
+          0.19
+        ],
+        [
+          "AF50",
+          0.19
+        ],
+        [
+          "AF128",
+          0.16
+        ]
+      ]
+    },
+    {
+      "symbol": "AF143",
+      "code": "00918",
+      "name": "大華優利高填息30",
+      "sector": "ETF",
+      "initial_price": 34.26,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF20",
+          0.24
+        ],
+        [
+          "AF21",
+          0.22
+        ],
+        [
+          "AF114",
+          0.19
+        ],
+        [
+          "AF115",
+          0.19
+        ],
+        [
+          "AF125",
+          0.16
+        ]
+      ]
+    },
+    {
+      "symbol": "AF144",
+      "code": "00922",
+      "name": "國泰台灣領袖50",
+      "sector": "ETF",
+      "initial_price": 38.33,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF01",
+          0.36
+        ],
+        [
+          "AF13",
+          0.22
+        ],
+        [
+          "AF14",
+          0.17
+        ],
+        [
+          "AF111",
+          0.13
+        ],
+        [
+          "AF20",
+          0.12
+        ]
+      ]
+    },
+    {
+      "symbol": "AF145",
+      "code": "00927",
+      "name": "群益半導體收益",
+      "sector": "ETF",
+      "initial_price": 33.65,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF01",
+          0.3
+        ],
+        [
+          "AF13",
+          0.2
+        ],
+        [
+          "AF112",
+          0.18
+        ],
+        [
+          "AF113",
+          0.17
+        ],
+        [
+          "AF133",
+          0.15
+        ]
+      ]
+    },
+    {
+      "symbol": "AF146",
+      "code": "00934",
+      "name": "中信成長高股息",
+      "sector": "ETF",
+      "initial_price": 29.22,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF14",
+          0.25
+        ],
+        [
+          "AF115",
+          0.22
+        ],
+        [
+          "AF114",
+          0.18
+        ],
+        [
+          "AF129",
+          0.18
+        ],
+        [
+          "AF131",
+          0.17
+        ]
+      ]
+    },
+    {
+      "symbol": "AF147",
+      "code": "00939",
+      "name": "統一台灣高息動能",
+      "sector": "ETF",
+      "initial_price": 25.12,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF22",
+          0.23
+        ],
+        [
+          "AF08",
+          0.22
+        ],
+        [
+          "AF19",
+          0.2
+        ],
+        [
+          "AF127",
+          0.18
+        ],
+        [
+          "AF132",
+          0.17
+        ]
+      ]
+    },
+    {
+      "symbol": "AF148",
+      "code": "00940",
+      "name": "元大台灣價值高息",
+      "sector": "ETF",
+      "initial_price": 13.0,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "一般ETF",
+      "basket": [
+        [
+          "AF07",
+          0.24
+        ],
+        [
+          "AF130",
+          0.21
+        ],
+        [
+          "AF51",
+          0.2
+        ],
+        [
+          "AF124",
+          0.18
+        ],
+        [
+          "AF123",
+          0.17
+        ]
+      ]
+    },
+    {
+      "symbol": "AF149",
+      "code": "00990A",
+      "name": "主動元大AI新經濟",
+      "sector": "ETF",
+      "initial_price": 14.02,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "主動式ETF",
+      "basket": [
+        [
+          "AF01",
+          0.28
+        ],
+        [
+          "AF111",
+          0.24
+        ],
+        [
+          "AF116",
+          0.18
+        ],
+        [
+          "AF40",
+          0.16
+        ],
+        [
+          "AF118",
+          0.14
+        ]
+      ]
+    },
+    {
+      "symbol": "AF150",
+      "code": "00995A",
+      "name": "主動中信台灣卓越",
+      "sector": "ETF",
+      "initial_price": 15.01,
+      "volatility": 0.35,
+      "liquidity": 3,
+      "exchange": "上市",
+      "tag": "主動式ETF",
+      "basket": [
+        [
+          "AF01",
+          0.26
+        ],
+        [
+          "AF13",
+          0.22
+        ],
+        [
+          "AF112",
+          0.18
+        ],
+        [
+          "AF118",
+          0.17
+        ],
+        [
+          "AF136",
+          0.17
+        ]
+      ]
+    }
+  ]
+}
